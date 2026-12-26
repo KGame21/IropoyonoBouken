@@ -136,7 +136,7 @@ const WORLDS = [
 ];
 
 /* P:スタート o:ケシっち O:でかケシ m/w:うごくケシ(よこ/たて) s:じょうぎケシ e:ふきふき B:ボス
-   *:いろふうせん @:トランポリン #:かべ X:はこ 1,2:ワープ ><^v:ダッシュ S:スター */
+   *:いろふうせん @:トランポリン #:かべ X:はこ 1〜4:ワープ（同じ数字 2つで 1組） ><^v:ダッシュ S:スター */
 const LEVELS = [
 /* ---- もり ---- */
 { n: 'はじめての いろぬり', shots: 4, goal: 40, m: [
@@ -174,8 +174,8 @@ const LEVELS = [
 /* ---- うちゅう ---- */
 { n: 'むじゅうりょく パチンコ', shots: 5, goal: 75, m: [
 '................','...@..o..@..o...','................','......o.....o...','.P.......@....S.','......o.....o...','................','...@..o..@..o...','................','................'] },
-{ n: 'ブラックホール ぬけろ', shots: 9, goal: 65, m: [
-'......#....#....','......#.w..#..o.','...1..#....#....','......#..2.#.1..','.P....######....','......#....#.2..','..o...#.1..#....','......#....#..S.','...2..#.w..#..o.','......#....#....'] },
+{ n: 'ブラックホール ぬけろ', shots: 6, goal: 65, m: [
+'......#....#....','......#.w..#..o.','...1..#....#....','......#1.3.#.3..','.P....######....','......#2.4.#.4..','..o...#....#....','......#....#..S.','...2..#.w..#..o.','......#....#....'] },
 { n: 'いんせき ベルト', shots: 5, goal: 65, m: [
 '................','..##...w...##...','..............o.','.....m....m.....','.P......*..O..S.','.....m....m.....','................','..##...w...##...','................','................'] },
 { n: 'バリア きち', shots: 7, goal: 70, m: [
@@ -191,7 +191,7 @@ const LEVELS = [
 '................','...e...*....e...','................','......##.##.....','.P......O.....S.','......##.##.....','................','...e...*....e...','................','................'] },
 { n: 'おしろの まもり', shots: 7, goal: 72, m: [
 '................','...@..#.....#...','......#.s.o.#...','......X.....#...','.P....X..O..#.S.','......X.....#...','......#.s.o.#...','...@..#.....#...','................','................'] },
-{ n: 'さいごの たたかい！ ケシゴム大王', shots: 12, goal: 82, boss: { hp: 34, move: 1, summon: 3, wipe: 1, king: 1 }, m: [
+{ n: 'さいごの たたかい！ ケシゴム大王', shots: 13, goal: 82, boss: { hp: 28, move: 1, summon: 3, wipe: 1, king: 1 }, m: [
 '................','...*....@....*..','................','......##........','.P.........B..S.','......##........','................','...*....@....*..','................','................'] }
 ];
 const ARENAS = [
@@ -240,7 +240,7 @@ function makeState(map, portrait, opt = {}) {
     } else if (c === '*') S.items.push({ k: 'bomb', x, y, r: 28 });
     else if (c === '@') S.items.push({ k: 'bump', x, y, r: 33, hit: 0 });
     else if (c === 'S') S.items.push({ k: 'star', x, y, r: 26 });
-    else if (c === '1' || c === '2') S.items.push({ k: 'warp', x, y, r: 28, id: c });
+    else if ('1234'.includes(c)) S.items.push({ k: 'warp', x, y, r: 28, id: c });
     else { const d = { '>': [1, 0], '<': [-1, 0], '^': [0, -1], v: [0, 1] }[c], [dx, dy] = tv(...d); S.items.push({ k: 'dash', x, y, r: 34, dx, dy }); }
   }));
   S.gw = S.W / G; S.gh = S.H / G; S.grid = new Uint8Array(S.gw * S.gh); S.free = new Uint8Array(S.grid.length).fill(1);
@@ -260,7 +260,7 @@ function paint(S, x, y, r, val, fx, soft) {
 }
 function launch(S, type, ang, pow, who = 0) {
   const p = S.players[who], v = VMAX * (.3 + .7 * pow);
-  S.balls = [{ x: p.x, y: p.y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, r: R0, wr: R0, c: type, main: 1, who, ghost: 0, big: 0, used: 0, lx: p.x, ly: p.y, wcd: 0 }];
+  S.balls = [{ x: p.x, y: p.y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, r: R0, wr: R0, c: type, main: 1, who, ghost: 0, big: 0, used: 0, lx: p.x, ly: p.y, wcd: .25 }];
   S.combo = 0; S.shotT = 0; S.moving = true; S.kills = 0;
 }
 function damage(S, e, n, fx, ball) {
@@ -273,7 +273,7 @@ function damage(S, e, n, fx, ball) {
     fx && fx.kill(e, S.combo);
     if (e.boss && e.boss.split && !e.half) {
       for (const s of [-1, 1]) { const h = mkEnemy('B', clamp(e.x + (S.portrait ? s * 90 : 0), 70, S.W - 70), clamp(e.y + (S.portrait ? 0 : s * 90), 70, S.H - 70), { hp: 5, move: 1, split: 1 }); h.half = 1; h.r = 48; h.cd = .4; S.ens.push(h); }
-    } else if (e.boss && !S.ens.some(o => o.boss && !o.dead)) for (const o of S.ens) if (!o.dead) { o.dead = 1; paint(S, o.x, o.y, 80, S.owner, fx); fx && fx.kill(o, S.combo); }
+    }
   }
 }
 function explode(S, x, y, r, dmg, fx, skip) {
@@ -651,7 +651,7 @@ function itemSprite(k, dx = 1, dy = 0) {
     if (k === 'bomb') { sh(poly(-6, 32, 6, 32, 0, 23), '#ff8a2e'); const f = ell(0, -2, 27, 28); c.beginPath(); f(c); c.save(); c.clip(); ['#ff5a4e', '#ffb02e', '#ffe14d', '#4fcf66', '#3da5ff', '#a66bff'].forEach((q, i) => { c.fillStyle = q; c.save(); c.rotate(.5); c.fillRect(-32 + i * 10.8, -45, 11.5, 90); c.restore(); }); c.fillStyle = 'rgba(40,10,90,.2)'; c.beginPath(); c.arc(0, 0, 50, 0, TAU); c.moveTo(20, -8); c.arc(-6, -8, 26, 0, TAU, true); c.fill(); c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.ellipse(-11, -15, 7, 4.5, -.7, 0, TAU); c.fill(); c.restore(); c.beginPath(); f(c); outline(c, 3.2); }
     if (k === 'bump') { sh(ell(0, 0, 33), '#ff6f9f'); sh(ell(0, -1, 24), '#ffd6e4', 2.5); sh(starP(0, 0, 16, 8), '#ff4d86', 2.5); c.beginPath(); c.arc(0, 0, 28.5, PI * 1.1, PI * 1.5); outline(c, 3.5, 'rgba(255,255,255,.8)'); }
     if (k === 'star') { sh(starP(0, 2, 28, 14.5), '#ffd22e', 3.4); c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(-8, -5, 6, 3, -.7, 0, TAU); c.fill(); for (const s of [-1, 1]) { c.fillStyle = INK; c.beginPath(); c.ellipse(s * 5.5, 3, 2.2, 3.4, 0, 0, TAU); c.fill(); } }
-    if (k === 'warp') { sh(ell(0, 0, 32), dx === 1 ? '#5b3fc4' : '#d9543a'); c.beginPath(); for (let t = 0; t < 14; t += .2) c[t ? 'lineTo' : 'moveTo'](Math.cos(t) * t * 2, Math.sin(t) * t * 2); outline(c, 4, dx === 1 ? '#b9a4ff' : '#ffd0a0'); }
+    if (k === 'warp') { sh(ell(0, 0, 32), ['#5b3fc4', '#d9543a', '#1c8f5a', '#e8b400'][dx - 1]); c.beginPath(); for (let t = 0; t < 14; t += .2) c[t ? 'lineTo' : 'moveTo'](Math.cos(t) * t * 2, Math.sin(t) * t * 2); outline(c, 4, ['#b9a4ff', '#ffd0a0', '#b4f5c0', '#fff6c4'][dx - 1]); }
     if (k === 'dash') { c.rotate(Math.atan2(dy, dx)); sh(box(-34, -25, 68, 50, 8), '#38c9b0'); for (const u of [-20, -3, 14]) { c.beginPath(); c.moveTo(u, -13); c.lineTo(u + 11, 0); c.lineTo(u, 13); outline(c, 6.5, '#fff'); } }
     if (k === 'crate') { sh(box(-28, -28, 56, 56, 5), '#d99a57'); c.fillStyle = '#f3d08f'; c.fillRect(-8, -26.5, 16, 53); c.fillStyle = 'rgba(110,50,20,.22)'; c.fillRect(-26.5, 14, 53, 12); c.beginPath(); c.moveTo(-26, -8); c.lineTo(26, -8); outline(c, 2.4, '#a5682f'); }
   }, k === 'dash' ? 0 : 5);
@@ -786,7 +786,7 @@ function ring(x, y, r, col = '#fff') { rings.push({ x, y, r, col, t: 0 }); }
 const FX = {
   paint(x, y, r, val, soft) { G0.B.splat(x, y, r, val, soft); const b = G0.S.balls[0]; if (val && (!soft || rnd() < .6)) wet.push({ x, y, r: r * (soft ? .8 : .95), c: G0.S.versus ? VC[val - 1] : b ? POYO[b.c].col : COLS[rnd() * 7 | 0], t: 0 }); G0.dirty = 1; },
   hit(e, n, k) { if (e.hp > 0) { Snd.play('hit', k); burst(e.x, e.y, 8, 300, '#fff'); stopT = Math.max(stopT, .03); } combo(e.x, e.y - e.r, k); },
-  kill(e, k) { Snd.play('kill', k); burst(e.x, e.y, e.boss ? 90 : 26, e.boss ? 800 : 480); ring(e.x, e.y, e.r * 2.4); shake = Math.max(shake, e.boss ? 18 : 6); stopT = Math.max(stopT, e.boss ? .16 : .055); if (!G0.S.versus) G0.S.friends.push({ x: e.x, y: e.y, t: -.1, v: rnd() * 5 | 0 }); checkLast(e); },
+  kill(e, k) { Snd.play('kill', k); burst(e.x, e.y, e.boss ? 90 : 26, e.boss ? 800 : 480); ring(e.x, e.y, e.r * 2.4); shake = Math.max(shake, e.boss ? 18 : 6); stopT = Math.max(stopT, e.boss ? .16 : .055); if (!G0.S.versus) G0.S.friends.push({ x: e.x, y: e.y, t: -.1, v: rnd() * 5 | 0 }); G0.lastE = e; },
   boom(x, y, r) { Snd.play('boom'); burst(x, y, 34, 620); ring(x, y, r * 1.15); ring(x, y, r * .7, '#ffe14d'); shake = Math.max(shake, 11); },
   star(i) { Snd.play('star'); burst(i.x, i.y, 26, 380, '#ffd22e'); pop(i.x, i.y - 30, 'スター ゲット！', 34, '#ffe14d', 1.3); G0.dirty = 1; },
   crate(w, k) { Snd.play('hit', k); burst(w.x + 28, w.y + 28, 14, 340, '#d99a57'); combo(w.x + 28, w.y, k); },
@@ -807,7 +807,7 @@ function combo(x, y, k) {
 /* ---- ゲーム本体 ---- */
 const TIPS = {
   0: ['p', 'red', 'ケシゴムの「ケシっち」が、えほんの 色を けしちゃった！ ぽよを とばして やっつけよう。'], 1: ['p', 'blue', 'ぽよは かべで はねかえるよ。点線を よく見て ねらおう。'],
-  2: ['i', 'bomb', 'いろふうせんに あてると、まわりを まきこんで ドッカン！'], 3: ['e', 'O', 'でかケシは 3かい あてると たおせるよ。'], 4: ['e', 'B', 'ボスを たおせば ステージクリア！ なんども ぶつかろう。'],
+  2: ['i', 'bomb', 'いろふうせんに あてると、まわりを まきこんで ドッカン！'], 3: ['e', 'O', 'でかケシは 3かい あてると たおせるよ。'], 4: ['e', 'B', 'ボスは なんども ぶつかって たおそう！ 手下も のこさず やっつけてね。'],
   5: ['e', 'm', 'ゆらゆら うごく ケシっち。タイミングを ねらって！'], 6: ['i', 'bump', 'トランポリンに あたると スピードアップ！'], 7: ['i', 'dash', 'ダッシュばんに のると、やじるしの ほうへ いっきに とぶよ。'],
   8: ['i', 'warp', 'うずまきに 入ると、同じ 色の うずまきから とび出すよ。'], 10: ['i', 'crate', 'はこは ぶつかると こわせるよ。'], 11: ['e', 's', 'じょうぎの たては はねかえされる！ うしろから ねらおう。'],
   13: ['e', 'e', 'ふきふきは、ぬった 色を けしてしまう。はやめに やっつけよう！'], 19: ['e', 'B', 'ケシせいじんは ワープして にげるよ。うごく 先を おいかけて！'], 24: ['k', '', 'ケシゴム大王が あらわれた！ なかまの 力を ぜんぶ 出しきろう！']
@@ -837,7 +837,7 @@ function goals() {
   const g = G0, S = g.S;
   if (g.vs) { const a = coverage(S, 1), b = coverage(S, 2); $('v1').style.flex = a; $('v2').style.flex = b; $('v0').style.flex = Math.max(0, 100 - a - b); $('v1').textContent = Math.round(a) + '%'; $('v2').textContent = Math.round(b) + '%'; return; }
   const c = g.cov = g.final ?? coverage(S), n = S.ens.filter(e => !e.dead).length, port = S.portrait; $('mp').textContent = Math.floor(c) + '%'; $('mf').style.clipPath = port ? `inset(0 ${100 - c}% 0 0)` : `inset(${100 - c}% 0 0 0)`; $('ml').style.cssText = port ? `left:${g.L.goal}%` : `bottom:${g.L.goal}%`;
-  $('gl').innerHTML = [[!n, g.L.boss ? 'ボス' : 'てき ' + n], [S.star, 'スター'], [c >= g.L.goal, g.L.goal + '%']].map(([o, s]) => `<div class="${o ? 'on' : ''}">${IC.star}<span>${s}</span></div>`).join('');
+  $('gl').innerHTML = [[!n, 'てき ' + n], [S.star, 'スター'], [c >= g.L.goal, g.L.goal + '%']].map(([o, s]) => `<div class="${o ? 'on' : ''}">${IC.star}<span>${s}</span></div>`).join('');
 }
 function hint(s) { $('hint').textContent = s; $('hint').classList.toggle('on', !!s); }
 function aimHint() { const g = G0, k = curK(); if (g.vs) hint(g.cpu && g.who ? 'コンピュータの ばん…' : `${VN[g.who]}の ばん！ ひっぱって とばそう`); else if (g.i === 0) hint('ひっぱって はなすと とんでいくよ'); else hint(''); $('sk').classList.remove('rdy'); }
@@ -847,11 +847,12 @@ function shoot(a, p) {
   if (g.vs) g.left[g.who]--; else { g.shots--; g.qi++; } $('left').textContent = g.vs ? g.left[g.who] : g.shots; $('sk').classList.add('rdy'); if (!g.vs && g.i < 2) tut = 1;
 }
 function skill(x, y) { const g = G0; if (!g || g.st !== 'fly') return; if (x === undefined) { if (!g.S.balls.length) return; const t = target(g.S); x = t.x; y = t.y; } if (useSkill(g.S, x, y, FX)) { $('sk').classList.remove('rdy'); if (tut) { tut = 0; hint(''); } } }
-function checkLast(e) { const g = G0, S = g.S; if (g.vs || g.won || S.ens.some(o => !o.dead)) return; g.won = 1; if (!calm) { slowT = .85; zoom = 1; zx = e.x; zy = e.y; } pop(S.W / 2, S.H / 2, 'やったー！', 96, '#ffe14d', 1.6); }
+/* 敵が 1たいも いなくなったかは、うごきの 計算が おわってから しらべる（分身するボスの ため） */
+function checkLast() { const g = G0, S = g.S, e = g.lastE || S.players[0]; if (g.vs || g.won || S.ens.some(o => !o.dead)) return; g.won = 1; if (!calm) { slowT = .85; zoom = 1; zx = e.x; zy = e.y; } pop(S.W / 2, S.H / 2, 'やったー！', 96, '#ffe14d', 1.6); }
 function afterShot() {
   const g = G0; $('sk').classList.remove('rdy'); hint(''); tut = 0;
   if (g.vs) { g.st = 'wait'; g.wait = .5; g.then = () => { if (!g.left[0] && !g.left[1]) return endVs(); g.who = 1 - g.who; turnVs(); }; return; }
-  if (g.won) return finale();
+  checkLast(); if (g.won) return finale();
   enemyTurn(g.S, FX); g.st = 'wait'; g.wait = .75; g.then = () => { if (g.shots <= 0) return lose(); g.st = 'aim'; hud(); aimHint(); };
 }
 function turnVs() { const g = G0; g.st = 'aim'; g.S.owner = g.who + 1; hud(); goals(); aimHint(); pop(g.S.W / 2, g.S.H * .3, VN[g.who] + 'の ばん！', 58, VC[g.who], 1.1); if (g.cpu && g.who) { g.st = 'wait'; g.wait = 1; g.then = () => { const k = curK(), S = g.S, m = think(S, k, 1, 7, C => coverage(C, 2) - coverage(C, 1)); shoot(m.ang, m.pow); g.auto = m.at; }; } }
@@ -936,6 +937,7 @@ function update(dt) {
   if (stopT > 0) { stopT -= dt; sp = 0; }
   if (g.st === 'fly') { if (tut && S.shotT > .3) { hint(g.i === 0 ? 'いまだ！ 画面を タップ！' : curFly() === 'blue' ? 'てきの いる ところを タップ！' : 'いまだ！ 画面を タップ！'); tut += dt; sp *= tut < 4 ? .07 : 1; if (tut >= 4) { tut = 0; hint(''); } } if (g.auto && S.shotT > g.auto) { g.auto = 0; skill(); } }
   g.acc = (g.acc || 0) + dt * sp; while (g.acc > 1 / 240) { g.acc -= 1 / 240; step(S, 1 / 240, FX); }
+  if (g.st === 'fly') checkLast();
   if (g.won && g.st === 'fly' && S.shotT > 0) { g.wt = (g.wt || 0) + dt; if (g.wt > 3.2) { S.balls = []; S.pend = []; S.moving = false; finale(); } }
   if (g.st === 'flood') { g.flood += dt * 1100 * (S.W / LW * .3 + .7); const p = S.players[0], c = g.B.bx; c.save(); c.beginPath(); c.arc(p.x, p.y, g.flood, 0, TAU); c.clip(); c.drawImage(g.B.cl, 0, 0, S.W, S.H); c.restore(); if (rnd() < .5) burst(rnd() * S.W, rnd() * S.H, 6, 300); if (g.flood > 1900) win(); }
   if (g.wait > 0 && (g.wait -= dt) <= 0) { const t = g.then; g.then = null; t && t(); }
